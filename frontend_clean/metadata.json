@@ -1,0 +1,6 @@
+{
+  "name": "Healthcare Resource Management System",
+  "description": "Event-Conditioned AI-Driven Healthcare Resource Management System for dynamic surge demand prediction, hospital capacity triage, and emergency dispatch.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

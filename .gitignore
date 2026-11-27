@@ -1,0 +1,48 @@
+
+# Frontend dependencies
+**/node_modules/
+**/.venv/
+**/venv/
+
+# Generated build files
+**/dist/
+**/target/
+
+# IDE files
+**/.settings/
+**/.classpath
+**/.project
+
+# Environment files and credentials
+**/.env
+**/.env.*
+!**/.env.example
+
+# Temporarily exclude backend configuration
+# until real credentials are replaced with environment variables
+**/application.properties
+**/application-*.properties
+
+# Secret and certificate files
+**/*.secret
+**/*.secrets
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+
+# Logs and local database backups
+**/*.log
+**/*.sql.gz
+**/*.dump
+**/*.bak
+
+# Windows/macOS files
+**/Thumbs.db
+.DS_Store
+
+# Allow the safe production configuration
+!aegishealth-backend/backend_clean/src/main/resources/application-production.properties
+
+# Local email launcher - keep workstation settings private
+**/run-backend-with-email.ps1
