@@ -138,7 +138,7 @@ class EmailServiceTests {
     }
 
     @Test
-    void signupEmailApiFailureIsReported() {
+    void signupEmailUnauthorizedResponseIsReported() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         EmailService emailService = new EmailService(mock(JavaMailSender.class), builder);
@@ -147,7 +147,7 @@ class EmailServiceTests {
         ReflectionTestUtils.setField(emailService, "fromName", "AegisHealth");
 
         server.expect(requestTo("https://api.brevo.com/v3/smtp/email"))
-                .andRespond(withStatus(HttpStatus.BAD_GATEWAY).body("provider failure"));
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED).body("unauthorized"));
 
         assertThrows(
                 EmailDeliveryException.class,

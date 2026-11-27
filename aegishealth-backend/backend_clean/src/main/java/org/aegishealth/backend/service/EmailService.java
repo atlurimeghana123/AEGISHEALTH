@@ -16,6 +16,8 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailParseException;
 import org.springframework.mail.MailPreparationException;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -41,6 +43,7 @@ public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
     private static final String BREVO_EMAIL_API_URL = "https://api.brevo.com/v3/smtp/email";
+    private static final String BREVO_API_KEY_ENV = "BREVO_API_KEY";
 
     // These values in spring.mail.username mean "not really configured yet".
     private static final Set<String> PLACEHOLDER_USERNAMES = Set.of(
@@ -50,6 +53,7 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
     private final RestClient restClient;
+    private final Environment environment;
 
     @Value("${spring.mail.username:}")
     private String configuredUsername;
@@ -70,9 +74,18 @@ public class EmailService {
     private String signupFromEmail;
 
     @Autowired
-    public EmailService(JavaMailSender mailSender, RestClient.Builder restClientBuilder) {
+    public EmailService(
+            JavaMailSender mailSender,
+            RestClient.Builder restClientBuilder,
+            Environment environment
+    ) {
         this.mailSender = mailSender;
         this.restClient = restClientBuilder.build();
+        this.environment = environment;
+    }
+
+    public EmailService(JavaMailSender mailSender, RestClient.Builder restClientBuilder) {
+        this(mailSender, restClientBuilder, new StandardEnvironment());
     }
 
     public EmailService(JavaMailSender mailSender) {
@@ -139,7 +152,11 @@ public class EmailService {
 
     public void sendSignupVerificationEmail(String to, String subject, String htmlBody) {
         if (brevoApiKey == null || brevoApiKey.isBlank()) {
-            log.error("Signup email was not sent: BREVO_API_KEY is not configured");
+            if (environment.getProperty(BREVO_API_KEY_ENV) == null) {
+                log.error("Signup email was not sent: BREVO_API_KEY is missing");
+            } else {
+                log.error("Signup email was not sent: BREVO_API_KEY is blank");
+            }
             throw new EmailDeliveryException("Signup email delivery is not configured");
         }
         if (signupFromEmail == null || signupFromEmail.isBlank()) {
@@ -165,12 +182,12 @@ public class EmailService {
                     .toBodilessEntity()
                     .getStatusCode();
             if (!status.is2xxSuccessful()) {
-                log.error("Brevo did not accept signup email request (HTTP {})", status.value());
+                logBrevoRejection(status.value());
                 throw new EmailDeliveryException("Signup email delivery failed");
             }
             log.info("Brevo accepted signup email request (HTTP {})", status.value());
         } catch (RestClientResponseException exception) {
-            log.error("Brevo rejected signup email request (HTTP {})", exception.getStatusCode().value());
+            logBrevoRejection(exception.getStatusCode().value());
             throw new EmailDeliveryException("Signup email delivery failed");
         } catch (RestClientException exception) {
             log.error(
@@ -178,6 +195,17 @@ public class EmailService {
                     exception.getClass().getSimpleName()
             );
             throw new EmailDeliveryException("Signup email delivery failed");
+        }
+    }
+
+    private void logBrevoRejection(int statusCode) {
+        if (statusCode == 401) {
+            log.error(
+                    "Brevo rejected signup email request (HTTP 401); BREVO_API_KEY is present but was not accepted. "
+                            + "Verify it is a current Brevo API key for this account, not an SMTP credential."
+            );
+        } else {
+            log.error("Brevo rejected signup email request (HTTP {})", statusCode);
         }
     }
 
