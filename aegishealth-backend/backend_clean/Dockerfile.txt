@@ -6,7 +6,13 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn -B -DskipTests package
+RUN for attempt in 1 2 3 4 5; do \
+      mvn -B -Dmaven.wagon.http.retryHandler.count=5 -DskipTests package && break; \
+      result=$?; \
+      if [ "$attempt" -eq 5 ]; then exit "$result"; fi; \
+      echo "Maven download failed. Retrying in $((attempt * 20)) seconds..."; \
+      sleep $((attempt * 20)); \
+    done
 
 FROM eclipse-temurin:21-jre
 
