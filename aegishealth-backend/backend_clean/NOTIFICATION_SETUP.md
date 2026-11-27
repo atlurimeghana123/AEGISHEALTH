@@ -53,7 +53,7 @@ Appointment `LocalDateTime` values contain no offset or zone in the database. Th
 
 ## Database changes
 
-Back up the MySQL database, then apply [`phase3_notifications_mysql.sql`](./src/main/resources/db/migration/phase3_notifications_mysql.sql) once before deploying. Existing patients receive `false` for every new consent flag; existing notifications retain their rows and get null provider/idempotency values plus zero attempts. The SQL migration is manual because the project does not use Flyway. `spring.jpa.hibernate.ddl-auto=update` remains enabled for local development.
+Back up the MySQL database, then apply [`phase3_notifications_mysql.sql`](./src/main/resources/db/migration/phase3_notifications_mysql.sql) once before deploying. Existing patients receive `false` for every new consent flag; existing notifications retain their rows and get null provider/idempotency values plus zero attempts. The SQL migration is manual because the project does not use Flyway. Production disables Hibernate schema generation with `spring.jpa.hibernate.ddl-auto=none`; apply reviewed SQL migrations manually. `spring.jpa.hibernate.ddl-auto=update` remains enabled for local development.
 
 No appointment or user records are deleted or rewritten. The new notification lifecycle values fit the existing `VARCHAR(20)` status column. The unique nullable idempotency key is safe for existing notification rows, which receive null.
 
