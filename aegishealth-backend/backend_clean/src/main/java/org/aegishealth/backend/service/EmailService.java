@@ -4,21 +4,28 @@ import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.MessagingException;
 import jakarta.mail.SendFailedException;
 import jakarta.mail.internet.AddressException;
+import org.aegishealth.backend.exception.EmailDeliveryException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailParseException;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
+import java.util.List;
 import java.util.Set;
 
 /**
- * Thin wrapper around Spring's JavaMailSender, configured via spring.mail.*
- * in application.properties.
+ * Sends SMTP notifications and patient signup verification emails through Brevo's API.
  *
  * If real SMTP configuration hasn't been filled in yet, this deliberately does NOT
  * attempt a real connection - Gmail (and most providers) reject bad
@@ -33,6 +40,7 @@ import java.util.Set;
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final String BREVO_EMAIL_API_URL = "https://api.brevo.com/v3/smtp/email";
 
     // These values in spring.mail.username mean "not really configured yet".
     private static final Set<String> PLACEHOLDER_USERNAMES = Set.of(
@@ -41,6 +49,7 @@ public class EmailService {
     );
 
     private final JavaMailSender mailSender;
+    private final RestClient restClient;
 
     @Value("${spring.mail.username:}")
     private String configuredUsername;
@@ -54,8 +63,20 @@ public class EmailService {
     @Value("${aegis.notifications.from-name:AegisHealth}")
     private String fromName;
 
-    public EmailService(JavaMailSender mailSender) {
+    @Value("${aegis.signup-email.brevo-api-key:${BREVO_API_KEY:}}")
+    private String brevoApiKey;
+
+    @Value("${aegis.signup-email.from-email:${FROM_EMAIL:}}")
+    private String signupFromEmail;
+
+    @Autowired
+    public EmailService(JavaMailSender mailSender, RestClient.Builder restClientBuilder) {
         this.mailSender = mailSender;
+        this.restClient = restClientBuilder.build();
+    }
+
+    public EmailService(JavaMailSender mailSender) {
+        this(mailSender, RestClient.builder());
     }
 
     public enum EmailOutcome {
@@ -116,6 +137,50 @@ public class EmailService {
         return new EmailResult(EmailOutcome.SENT, messageId);
     }
 
+    public void sendSignupVerificationEmail(String to, String subject, String htmlBody) {
+        if (brevoApiKey == null || brevoApiKey.isBlank()) {
+            log.error("Signup email was not sent: BREVO_API_KEY is not configured");
+            throw new EmailDeliveryException("Signup email delivery is not configured");
+        }
+        if (signupFromEmail == null || signupFromEmail.isBlank()) {
+            log.error("Signup email was not sent: FROM_EMAIL is not configured");
+            throw new EmailDeliveryException("Signup email delivery is not configured");
+        }
+
+        BrevoEmailRequest request = new BrevoEmailRequest(
+                new BrevoSender(fromName, signupFromEmail),
+                List.of(new BrevoRecipient(to)),
+                subject,
+                htmlBody
+        );
+
+        try {
+            HttpStatusCode status = restClient.post()
+                    .uri(BREVO_EMAIL_API_URL)
+                    .header("api-key", brevoApiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .body(request)
+                    .retrieve()
+                    .toBodilessEntity()
+                    .getStatusCode();
+            if (!status.is2xxSuccessful()) {
+                log.error("Brevo did not accept signup email request (HTTP {})", status.value());
+                throw new EmailDeliveryException("Signup email delivery failed");
+            }
+            log.info("Brevo accepted signup email request (HTTP {})", status.value());
+        } catch (RestClientResponseException exception) {
+            log.error("Brevo rejected signup email request (HTTP {})", exception.getStatusCode().value());
+            throw new EmailDeliveryException("Signup email delivery failed");
+        } catch (RestClientException exception) {
+            log.error(
+                    "Brevo signup email request failed before acceptance ({})",
+                    exception.getClass().getSimpleName()
+            );
+            throw new EmailDeliveryException("Signup email delivery failed");
+        }
+    }
+
     public boolean isPermanentFailure(Exception exception) {
         Throwable cause = exception;
         while (cause != null) {
@@ -130,5 +195,19 @@ public class EmailService {
             cause = cause.getCause();
         }
         return false;
+    }
+
+    private record BrevoEmailRequest(
+            BrevoSender sender,
+            List<BrevoRecipient> to,
+            String subject,
+            String htmlContent
+    ) {
+    }
+
+    private record BrevoSender(String name, String email) {
+    }
+
+    private record BrevoRecipient(String email) {
     }
 }

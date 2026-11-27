@@ -49,7 +49,15 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> registerPatient(
             @Valid @RequestBody PatientRegistrationRequest request) {
 
-        authService.registerPatient(request);
+        boolean verificationEmailSent = authService.registerPatient(request);
+        if (!verificationEmailSent) {
+            return ResponseEntity
+                    .status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of(
+                            "success", false,
+                            "message", "Patient account was created, but the verification email could not be sent. Please request a new code."
+                    ));
+        }
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)

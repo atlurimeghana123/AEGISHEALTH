@@ -7,6 +7,7 @@ import org.aegishealth.backend.entity.Hospital;
 import org.aegishealth.backend.entity.Patient;
 import org.aegishealth.backend.entity.Role;
 import org.aegishealth.backend.entity.User;
+import org.aegishealth.backend.exception.EmailDeliveryException;
 import org.aegishealth.backend.exception.EmailNotVerifiedException;
 import org.aegishealth.backend.repository.HospitalRepository;
 import org.aegishealth.backend.repository.PatientRepository;
@@ -154,7 +155,7 @@ public class AuthService {
      * created together or neither is created.
      */
     @Transactional
-    public void registerPatient(PatientRegistrationRequest request) {
+    public boolean registerPatient(PatientRegistrationRequest request) {
 
         String email = request.getEmail()
                 .trim()
@@ -197,14 +198,12 @@ public class AuthService {
 
         patientRepository.save(patient);
 
-        // Fire the verification email immediately after the account exists.
-        // Wrapped so a transient email-provider failure doesn't roll back
-        // the account that was just created - the user can still hit
-        // "resend code" on the verification screen to retry.
+        // Keep the new account if email delivery fails so the user can resend.
         try {
             otpService.sendSignupOtp(email, request.getName().trim());
-        } catch (Exception e) {
-            // Account still exists and is unverified; resend will retry this.
+            return true;
+        } catch (EmailDeliveryException exception) {
+            return false;
         }
     }
 

@@ -5,8 +5,6 @@ import org.aegishealth.backend.entity.User;
 import org.aegishealth.backend.exception.BadRequestException;
 import org.aegishealth.backend.repository.OtpRepository;
 import org.aegishealth.backend.repository.UserRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -25,8 +23,6 @@ import java.util.Optional;
  */
 @Service
 public class OtpService {
-
-    private static final Logger log = LoggerFactory.getLogger(OtpService.class);
 
     private static final int OTP_LENGTH = 6;
     private static final int EXPIRY_MINUTES = 10;
@@ -86,17 +82,7 @@ public class OtpService {
                 + "you can safely ignore this email.</p>"
                 + "<p>- AegisHealth</p>";
 
-        try {
-            emailService.sendHtmlEmail(cleanEmail, subject, body);
-        } catch (Exception e) {
-            // Don't let an email provider hiccup block the signup flow -
-            // the code is already saved, the user can hit "resend" once
-            // the provider is back up. This is a genuine send failure
-            // (not the "not configured yet" case, which never throws).
-            log.error("Failed to send signup OTP email to {}", cleanEmail, e);
-            throw new BadRequestException(
-                    "Could not send the verification email right now. Please try resending in a moment.");
-        }
+        emailService.sendSignupVerificationEmail(cleanEmail, subject, body);
     }
 
     /**
