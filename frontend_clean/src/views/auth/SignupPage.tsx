@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import { useApp } from '../../context/AppContext';
+import { apiUrl } from '../../utils/api';
 import { OtpVerifyPanel } from './OtpVerifyPanel';
 import { AuthVisualPanel } from './AuthVisualPanel';
 
@@ -147,7 +148,7 @@ export const SignupPage: React.FC = () => {
 
     try {
       const response = await fetch(
-        '/api/auth/register/patient',
+        apiUrl('/api/auth/register/patient'),
         {
           method: 'POST',
           headers: {

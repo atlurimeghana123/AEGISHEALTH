@@ -64,6 +64,7 @@ import {
   isValidDoctorEmail,
   putDoctorEmail,
 } from '../utils/doctorEmail';
+import { apiUrl } from '../utils/api';
 
 
 /* =========================================================
@@ -2076,7 +2077,7 @@ const [hospitals, setHospitals] =
       try {
         const response =
           await fetch(
-            '/api/auth/login',
+            apiUrl('/api/auth/login'),
             {
               method: 'POST',
 
@@ -2265,7 +2266,7 @@ const [hospitals, setHospitals] =
       try {
         const response =
           await fetch(
-            '/api/auth/otp/resend',
+            apiUrl('/api/auth/otp/resend'),
             {
               method: 'POST',
 
@@ -2333,7 +2334,7 @@ const [hospitals, setHospitals] =
       try {
         const response =
           await fetch(
-            '/api/auth/otp/verify',
+            apiUrl('/api/auth/otp/verify'),
             {
               method: 'POST',
 
