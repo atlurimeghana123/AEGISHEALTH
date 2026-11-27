@@ -24,6 +24,7 @@ export const SignupPage: React.FC = () => {
   const {
     navigate,
     goToLogin,
+    loginWithCredentials,
   } = useApp();
 
   const [form, setForm] = useState({
@@ -55,6 +56,9 @@ export const SignupPage: React.FC = () => {
     useState('');
 
   const [pendingVerificationEmail, setPendingVerificationEmail] =
+    useState<string | null>(null);
+
+  const [pendingVerificationPassword, setPendingVerificationPassword] =
     useState<string | null>(null);
 
   const updateField = (
@@ -195,6 +199,9 @@ export const SignupPage: React.FC = () => {
       );
 
       setPendingVerificationEmail(email);
+      setPendingVerificationPassword(
+        form.password
+      );
 
       setForm({
         name: '',
@@ -315,20 +322,53 @@ export const SignupPage: React.FC = () => {
                     email={
                       pendingVerificationEmail
                     }
-                    onVerified={() => {
+                    onVerified={async () => {
+                      const email =
+                        pendingVerificationEmail;
+                      const password =
+                        pendingVerificationPassword;
+
+                      if (!email || !password) {
+                        setPendingVerificationEmail(
+                          null
+                        );
+                        setPendingVerificationPassword(
+                          null
+                        );
+                        setSuccessMsg(
+                          'Email verified! You can now sign in.'
+                        );
+                        return;
+                      }
+
+                      setPendingVerificationPassword(
+                        null
+                      );
+
+                      const result =
+                        await loginWithCredentials(
+                          email,
+                          password
+                        );
+
                       setPendingVerificationEmail(
                         null
                       );
 
-                      setSuccessMsg(
-                        'Email verified! You can now sign in.'
-                      );
+                      if (!result.success) {
+                        setSuccessMsg(
+                          'Email verified! You can now sign in.'
+                        );
+                      }
                     }}
-                    onCancel={() =>
+                    onCancel={() => {
                       setPendingVerificationEmail(
                         null
-                      )
-                    }
+                      );
+                      setPendingVerificationPassword(
+                        null
+                      );
+                    }}
                   />
                 </div>
               ) : (

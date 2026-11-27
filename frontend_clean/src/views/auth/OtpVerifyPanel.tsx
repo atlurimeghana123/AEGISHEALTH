@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext';
 
 interface OtpVerifyPanelProps {
   email: string;
-  onVerified: () => void;
+  onVerified: () => void | Promise<void>;
   onCancel?: () => void;
 }
 
@@ -44,7 +44,7 @@ export const OtpVerifyPanel: React.FC<OtpVerifyPanelProps> = ({
         setErrorMsg(result.message);
         return;
       }
-      onVerified();
+      await onVerified();
     } finally {
       setLoading(false);
     }
